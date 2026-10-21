@@ -12,6 +12,12 @@ from pathlib import Path
 from typing import Optional, List, Tuple, Dict
 from datetime import datetime
 from pdf.text_matcher import TextMatcher, clean_text_thoroughly, generate_search_variants
+from ppt.anchor_reduce import (
+    find_span,
+    is_numeric_like,
+    normalize_for_hint,
+    reduce_replacement,
+)
 
 
 # from replace.text_matcher import TextMatcher, clean_text_thoroughly, generate_search_variants
@@ -45,51 +51,202 @@ class PPTXReplacer:
         同时在该幻灯片添加 PowerPoint 批注。
         支持上下文验证和文本变体容错。
         highlight=True 时对替换后的文本 run 设置红色高亮背景。
+
+        顺序：先用原锚点查找（文本框/表格/图表统一排序）；找不到时才对 锚点→建议值
+        做逐行 diff 缩出真正改动的部分，并用未改动的邻居行定位。
         """
-        replaced = False
+        candidates = self._collect_candidates(old_text)
+        if "\n" in old_text.strip().replace("\r", ""):
+            # 跨行锚点不可能落在单个段落里，模糊匹配（TextMatcher）的命中不可信，直接丢弃
+            candidates = [c for c in candidates if not str(c.get("strategy", "")).startswith("TextMatcher")]
+        if candidates:
+            self._rank_candidates(candidates, context)
+            if self._apply_candidate(candidates[0], old_text, old_text, new_text, reason, highlight):
+                return True
 
-        # 收集所有候选匹配位置
-        candidates = self._find_all_candidates(old_text)
+        return self._replace_by_reduction(old_text, new_text, reason, context, highlight)
 
-        if not candidates:
-            return False
+    # ── 统一的候选收集 / 打分 / 落地（文本框、表格、图表共用）──
 
-        # 如果有上下文，用上下文筛选最佳匹配
-        if context and len(candidates) > 1:
-            candidates = self._rank_by_context(candidates, context)
+    def _collect_candidates(self, old_text: str) -> List[Dict]:
+        """文本框/表格 + 图表候选合并为同一结构；同分时文本框在前（稳定排序）。"""
+        candidates: List[Dict] = []
+        for cand in self._find_all_candidates(old_text):
+            cand["kind"] = "text"
+            cand["container_text"] = self._get_surrounding_text(cand)
+            cand["container_key"] = cand["text_frame"]._txBody
+            candidates.append(cand)
+        for cand in self._find_chart_candidates(old_text):
+            cand["container_text"] = cand["surrounding"]
+            cand["container_key"] = cand["chart"]._chartSpace
+            candidates.append(cand)
+        return candidates
 
-        # 执行替换（只替换最佳匹配）
-        best = candidates[0]
-        slide = best["slide"]
-        text_frame = best["text_frame"]
-        para_idx = best["para_idx"]
+    def _rank_candidates(self, candidates: List[Dict], context: str, hints: Tuple[str, ...] = ()) -> None:
+        """
+        同一套打分用于文本框和图表：
+          1) 邻居行线索命中数（候选所在文本框/图表的文字里包含多少条未改动的邻居行）
+          2) 匹配质量 × 0.4 + 上下文字符重叠 × 0.6（多候选且有上下文时）；否则只看匹配质量
+        """
+        hint_keys = [k for k in (normalize_for_hint(h) for h in hints) if k]
+        ctx = clean_text_thoroughly(context) if context else ""
+        use_context = bool(ctx) and len(candidates) > 1
+        for cand in candidates:
+            container = normalize_for_hint(cand["container_text"])
+            cand["hint_hits"] = sum(1 for key in hint_keys if key in container)
+            quality = cand["score"]
+            if use_context:
+                overlap = self._char_overlap(ctx, clean_text_thoroughly(cand["container_text"]))
+                quality = quality * 0.4 + overlap * 0.6
+            cand["rank_score"] = quality
+        candidates.sort(key=lambda c: (c["hint_hits"], c["rank_score"]), reverse=True)
 
-        para = text_frame.paragraphs[para_idx]
-        runs = para.runs
-        if not runs:
-            return False
+    def _apply_candidate(self, cand: Dict, old_text: str, shown_old: str, new_text: str,
+                         reason: str, highlight: bool) -> bool:
+        """把 new_text 写入候选位置（有 span 时按位置替换，否则替换首个 matched_text）。"""
+        from ppt import pptx_chart as pc
 
-        full = "".join(r.text for r in runs)
-        actual_old = best.get("matched_text", old_text)
+        span = cand.get("span")
+        matched = cand.get("matched_text", old_text)
+        kind = cand["kind"]
 
-        new_full = full.replace(actual_old, new_text, 1)
-        if new_full == full:
-            # 如果精确替换失败，用清洗后的方式定位
-            ok = self._replace_fuzzy_in_runs(runs, old_text, new_text)
+        if kind == "text":
+            runs = cand["text_frame"].paragraphs[cand["para_idx"]].runs
+            if not runs:
+                return False
+            full = "".join(r.text for r in runs)
+            if span:
+                new_full = full[:span[0]] + new_text + full[span[1]:]
+            else:
+                new_full = full.replace(matched, new_text, 1)
+            if new_full == full:
+                # 精确替换失败，用清洗后的方式定位
+                if not self._replace_fuzzy_in_runs(runs, old_text, new_text):
+                    return False
+                if highlight:
+                    self._highlight_new_text_in_runs(runs, new_text)
+            else:
+                self._redistribute_text(runs, new_full)
+                if highlight:
+                    self._highlight_new_text_in_runs(runs, new_text)
+        elif kind == "para":
+            if span:
+                ok = pc.replace_span_in_paragraph(cand["elem"], span[0], span[1], new_text, highlight)
+            else:
+                ok = pc.replace_in_paragraph(cand["elem"], matched, new_text, highlight)
             if not ok:
                 return False
-            # 模糊替换后高亮整个第一个 run（无法精确定位）
-            if highlight and runs:
-                self._highlight_new_text_in_runs(runs, new_text)
-        else:
-            self._redistribute_text(runs, new_full)
-            # 精确高亮：只对新文本部分着红色
+        else:  # "value"：图表缓存值，并同步内嵌工作簿
+            full = cand["full_text"]
+            value = new_text if full == matched else full.replace(matched, new_text, 1)
+            if not pc.replace_cached_value(cand["chart"], cand["elem"], value):
+                return False
             if highlight:
-                self._highlight_new_text_in_runs(runs, new_text)
+                try:
+                    pc.mark_value_red(cand["chart"], cand["elem"])
+                except Exception as exc:  # 改色失败不影响数值已修正
+                    print(f"  [警告] 图表数据标签标红失败: {exc}")
 
-        self._add_comment(slide, old_text, new_text, reason)
+        self._add_comment(cand["slide"], shown_old, new_text, reason)
         self.replacements_count += 1
         return True
+
+    # ── 锚点缩减（原锚点找不到时的回退）──
+
+    def _replace_by_reduction(self, old_text: str, new_text: str, reason: str,
+                              context: str, highlight: bool) -> bool:
+        plan = reduce_replacement(old_text, new_text)
+        if plan is None:
+            return False
+        hints = tuple(plan.hints)
+
+        # 先整体试定位：任何一处定位不到就放弃，避免只改一半
+        for options in plan.pairs:
+            if self._locate_reduced(options, context, hints) is None:
+                return False
+
+        # 逐处落地（每处重新定位，避免上一处改动使位置失效）
+        for options in plan.pairs:
+            located = self._locate_reduced(options, context, hints)
+            if located is None:
+                return False
+            cand, core_old, core_new = located
+            if not self._apply_candidate(cand, core_old, core_old, core_new, reason, highlight):
+                return False
+        return True
+
+    def _locate_reduced(self, options: List[Tuple[str, str]], context: str, hints: Tuple[str, ...]):
+        """
+        依次尝试 由粗到细 的 (旧, 新) 片段，返回 (候选, 旧, 新)。
+        必须有邻居行线索命中；最优两个候选在不同位置且完全同分时视为无法唯一定位。
+        """
+        for core_old, core_new in options:
+            candidates = self._collect_strict_candidates(core_old)
+            if not candidates:
+                continue
+            self._rank_candidates(candidates, context, hints)
+            best = candidates[0]
+            if best["hint_hits"] == 0:
+                continue
+            if len(candidates) > 1:
+                second = candidates[1]
+                if (second["hint_hits"], second["rank_score"]) == (best["hint_hits"], best["rank_score"]) \
+                        and second["container_key"] is not best["container_key"]:
+                    continue
+            return best, core_old, core_new
+        return None
+
+    def _collect_strict_candidates(self, core: str) -> List[Dict]:
+        """
+        缩减后的片段多为纯数值：要求两侧不与其他数字相连，避免 102 命中 1020/2102。
+        非数值片段仍走原有的多层容错匹配。
+        """
+        if not is_numeric_like(core):
+            return self._collect_candidates(core)
+
+        from ppt import pptx_chart as pc
+
+        target = core.strip()
+        found: List[Dict] = []
+        for slide_idx, slide in enumerate(self.prs.slides):
+            frames = list(self._iter_text_frames(slide.shapes, slide_idx))
+            frames += list(self._iter_table_text_frames(slide.shapes, slide_idx))
+            for info in frames:
+                tf = info["text_frame"]
+                container_text = self._get_surrounding_text({"text_frame": tf})
+                for para_idx, para in enumerate(tf.paragraphs):
+                    if not para.runs:
+                        continue
+                    full = "".join(r.text for r in para.runs)
+                    span = find_span(full, target)
+                    if span:
+                        found.append({
+                            "kind": "text", "slide": slide, "slide_idx": slide_idx,
+                            "text_frame": tf, "para_idx": para_idx, "full_text": full,
+                            "matched_text": target, "span": span, "score": 1.0,
+                            "container_text": container_text, "container_key": tf._txBody,
+                        })
+            for _shape, chart in pc.iter_charts(slide.shapes):
+                surrounding = pc.chart_full_text(chart)
+                for p in pc.iter_rich_paragraphs(chart):
+                    full = pc.para_text(p)
+                    span = find_span(full, target)
+                    if span:
+                        found.append({
+                            "kind": "para", "slide": slide, "slide_idx": slide_idx,
+                            "chart": chart, "elem": p, "full_text": full,
+                            "matched_text": target, "span": span, "score": 1.0,
+                            "container_text": surrounding, "container_key": chart._chartSpace,
+                        })
+                for v in pc.iter_value_elements(chart):
+                    if (v.text or "").strip() == target:
+                        found.append({
+                            "kind": "value", "slide": slide, "slide_idx": slide_idx,
+                            "chart": chart, "elem": v, "full_text": (v.text or "").strip(),
+                            "matched_text": target, "score": 1.0,
+                            "container_text": surrounding, "container_key": chart._chartSpace,
+                        })
+        return found
 
     @staticmethod
     def _highlight_new_text_in_runs(runs, new_text: str):
@@ -226,6 +383,53 @@ class PPTXReplacer:
                         })
 
         # 按匹配质量排序（精确 > 清洗 > 变体 > 模糊）
+        candidates.sort(key=lambda c: c["score"], reverse=True)
+        return candidates
+
+    # ── 图表查找 / 替换 ──
+
+    def _find_chart_candidates(self, old_text: str) -> List[Dict]:
+        """在所有幻灯片的图表中查找 old_text（富文本段落 + 缓存值 c:v）。"""
+        from ppt import pptx_chart as pc
+
+        candidates = []
+        variants = generate_search_variants(old_text)
+        old_clean = clean_text_thoroughly(old_text)
+        old_stripped = old_text.strip()
+        numeric = pc.is_numeric_like(old_stripped)
+
+        for slide_idx, slide in enumerate(self.prs.slides):
+            for _shape, chart in pc.iter_charts(slide.shapes):
+                surrounding = pc.chart_full_text(chart)
+
+                for p in pc.iter_rich_paragraphs(chart):
+                    full = pc.para_text(p)
+                    m = self._try_match(full, old_text, old_clean, variants)
+                    if m:
+                        candidates.append({
+                            "kind": "para", "slide": slide, "slide_idx": slide_idx,
+                            "chart": chart, "elem": p, "full_text": full,
+                            "matched_text": m[0], "strategy": m[1], "score": m[2],
+                            "surrounding": surrounding,
+                        })
+
+                for v in pc.iter_value_elements(chart):
+                    text = (v.text or "").strip()
+                    if not text:
+                        continue
+                    if text == old_stripped:
+                        score = 1.0
+                    elif not numeric and old_stripped in text:
+                        score = 0.8
+                    else:
+                        continue
+                    candidates.append({
+                        "kind": "value", "slide": slide, "slide_idx": slide_idx,
+                        "chart": chart, "elem": v, "full_text": text,
+                        "matched_text": old_stripped, "score": score,
+                        "surrounding": surrounding,
+                    })
+
         candidates.sort(key=lambda c: c["score"], reverse=True)
         return candidates
 
@@ -448,53 +652,10 @@ class PPTXReplacer:
             return None
 
     def _add_comment(self, slide, old_text: str, new_text: str, reason: str):
-        """在幻灯片上添加修改标注（红色文本框）"""
-        comment_text = f"[修改] '{old_text}' → '{new_text}'"
-        if reason:
-            comment_text += f"\n理由: {reason}"
-        try:
-            self._add_red_textbox(slide, comment_text)
-            self.annotations_count += 1
-        except Exception as e:
-            print(f"  [警告] 文本框批注失败({e})，改用备注记录")
-            self._append_note_fallback(slide, old_text, new_text, reason)
-            self.annotations_count += 1
+        """在幻灯片备注中记录修改"""
+        self._append_note_fallback(slide, old_text, new_text, reason)
+        self.annotations_count += 1
 
-    def _add_red_textbox(self, slide, text: str):
-        """在幻灯片右上角添加红色小文本框作为修改标注。"""
-        from pptx.util import Inches, Pt, Emu
-        from pptx.dml.color import RGBColor
-        from pptx.enum.text import PP_ALIGN
-
-        # 右上角，宽3英寸，高0.6英寸
-        left = slide.slide_layout.slide_master.slide_width - Inches(3.2)
-        # 每次调用往下偏移，避免重叠（用已有文本框数量计算）
-        existing_boxes = [s for s in slide.shapes if s.name.startswith("_修改标注_")]
-        top = Inches(0.05) + len(existing_boxes) * Inches(0.65)
-
-        txBox = slide.shapes.add_textbox(left, top, Inches(3.1), Inches(0.6))
-        txBox.name = f"_修改标注_{len(existing_boxes)}"
-        tf = txBox.text_frame
-        tf.word_wrap = True
-
-        p = tf.paragraphs[0]
-        p.alignment = PP_ALIGN.LEFT
-        run = p.add_run()
-        run.text = text
-        run.font.size = Pt(7)
-        run.font.color.rgb = RGBColor(0xFF, 0x00, 0x00)
-        run.font.bold = True
-
-        # 文本框边框设为红色
-        from lxml import etree
-        sp = txBox._element
-        spPr = sp.find('.//{http://schemas.openxmlformats.org/drawingml/2006/main}spPr')
-        if spPr is not None:
-            ln = etree.SubElement(spPr, '{http://schemas.openxmlformats.org/drawingml/2006/main}ln')
-            ln.set('w', '12700')
-            solidFill = etree.SubElement(ln, '{http://schemas.openxmlformats.org/drawingml/2006/main}solidFill')
-            srgbClr = etree.SubElement(solidFill, '{http://schemas.openxmlformats.org/drawingml/2006/main}srgbClr')
-            srgbClr.set('val', 'FF0000')
 
     def _add_comment_xml(self, slide, text: str):
         """通过底层 XML 操作添加幻灯片批注"""

@@ -137,10 +137,11 @@ def _from_pptx(path: Path) -> list[Segment]:
     """
     按幻灯片顺序提取文本。
     每张幻灯片：标题优先，然后正文占位符，最后其他文本框和表格。
-    组合形状（含嵌套）会被递归展开，其内部文本框/表格同样提取。
+    组合形状（含嵌套）会被递归展开，其内部文本框/表格/图表同样提取。
     source_label 格式：第N页 [标题前20字]
     """
     from pptx import Presentation
+    from ppt.pptx_chart import chart_text_lines
 
     prs = Presentation(path)
     segments: list[Segment] = []
@@ -220,6 +221,14 @@ def _from_pptx(path: Path) -> list[Segment]:
                                 source_label=label,
                                 text=text,
                             ))
+            elif getattr(shape, "has_chart", False) and shape.has_chart:
+                # 图表内容在独立的 chart XML 里：标题/坐标轴标题/数据标签 + 每个数据点一行
+                for line in chart_text_lines(shape.chart):
+                    segments.append(Segment(
+                        source="chart",
+                        source_label=label,
+                        text=line,
+                    ))
 
     return segments
 
