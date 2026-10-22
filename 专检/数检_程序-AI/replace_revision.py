@@ -1305,6 +1305,13 @@ def replace_and_revise_in_docx(
         except Exception:
             pass
 
+    # ===== 策略7.5：跨段落锚点缩减（锚点横跨相邻单元格/段落，其余策略都找不到时） =====
+    ok, strategy = _replace_across_paragraphs(
+        _cache, old_value, new_value, reason, revision_manager, context, region_desc
+    )
+    if ok:
+        return True, strategy
+
     # ===== 策略8：批注兜底（所有策略失败，降级为人工审核批注）=====
     if fallback_comment:
         ok, strategy = _add_fallback_comments(
@@ -1316,6 +1323,77 @@ def replace_and_revise_in_docx(
             return True, strategy
 
     return False, f"未找到匹配项 (搜索区域: {region_desc})"
+
+
+def _replace_across_paragraphs(
+        para_cache: list,
+        old_value: str,
+        new_value: str,
+        reason: str,
+        revision_manager: RevisionManager,
+        context: str,
+        region_desc: str,
+) -> Tuple[bool, str]:
+    """
+    锚点横跨多个相邻段落（典型：表格里 74 | 1% 1% | - 被模型拼成 "74 1% 1% -"）。
+
+    单个段落里找不到完整锚点，但在"连续多个段落"的 token 序列里能唯一找到它：
+    用这个唯一命中作为定位证据，再对 锚点→建议值 做 token 级 diff，
+    只在真正改动所在的那个段落里做修订。
+    仅在其它策略都失败后才会走到这里。
+    """
+    from cross_para_anchor import (
+        edit_location, find_runs, flatten_tokens, plan_edits, spans_multiple_paragraphs,
+    )
+
+    anchor_tokens = old_value.split()
+    if len(anchor_tokens) < 2:
+        return False, ""
+
+    texts = [entry.full_text for entry in para_cache]
+    flat = flatten_tokens(texts)
+    runs = [
+        k for k in find_runs(flat, anchor_tokens, key=clean_text_thoroughly)
+        if spans_multiple_paragraphs(flat, k, len(anchor_tokens))
+    ]
+    if not runs:
+        return False, ""
+
+    if len(runs) > 1:
+        # 多处相同的跨段落序列：用上下文相似度挑，差距不明显就不猜
+        ctx_clean = clean_text_thoroughly(context) if context else ""
+        scored = []
+        for k in runs:
+            first, last = flat[k].para, flat[k + len(anchor_tokens) - 1].para
+            window = " ".join(texts[max(0, first - 1): last + 2])
+            scored.append((_context_similarity(clean_text_thoroughly(window), ctx_clean), k))
+        scored.sort(reverse=True)
+        if not ctx_clean or scored[0][0] - scored[1][0] < 0.1:
+            print(f"    [跨段落锚点] '{old_value}' 命中 {len(runs)} 处且无法区分，不猜")
+            return False, ""
+        runs = [scored[0][1]]
+    run_start = runs[0]
+
+    edits = plan_edits(anchor_tokens, new_value.split())
+    if edits is None:
+        return False, ""
+    located = []
+    for edit in edits:
+        loc = edit_location(flat, run_start, edit)
+        if loc is None:
+            print(f"    [跨段落锚点] 改动横跨多个段落，无法安全修订: '{old_value}'")
+            return False, ""
+        para_idx, start, end = loc
+        located.append((para_idx, start, texts[para_idx][start:end], " ".join(edit.new_tokens)))
+
+    # 从后往前改：同一段落内靠前的位置不受影响
+    for para_idx, start, old_text, new_text in sorted(located, key=lambda x: (x[0], x[1]), reverse=True):
+        if not revision_manager.replace_in_paragraph(
+                para_cache[para_idx].para, old_text, new_text, reason=reason, start_pos=start):
+            return False, ""
+    changed = "；".join(f"'{o}'→'{n}'" for _, _, o, n in reversed(located))
+    print(f"    [跨段落锚点] 锚点 '{old_value}' 横跨相邻段落，已缩减为 {changed}")
+    return True, f"跨段落锚点缩减 [{region_desc}] {changed}"
 
 
 def _locate_by_neighbor_sentences(
