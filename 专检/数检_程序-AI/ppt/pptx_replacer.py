@@ -563,7 +563,9 @@ class PPTXReplacer:
     def _iter_text_frames(self, shapes, slide_idx: int):
         """递归遍历所有形状的 text_frame"""
         for shape in shapes:
-            if shape.shape_type == 6:  # GroupShape
+            # python-pptx may return BaseShape for an OOXML shape it does not know.
+            # Accessing shape_type on that object raises NotImplementedError.
+            if getattr(shape, "_element", None) is not None and shape._element.tag.endswith("}grpSp"):
                 try:
                     yield from self._iter_text_frames(shape.shapes, slide_idx)
                 except Exception:
@@ -574,7 +576,7 @@ class PPTXReplacer:
     def _iter_table_text_frames(self, shapes, slide_idx: int):
         """递归遍历所有表格单元格的 text_frame"""
         for shape in shapes:
-            if shape.shape_type == 6:
+            if getattr(shape, "_element", None) is not None and shape._element.tag.endswith("}grpSp"):
                 try:
                     yield from self._iter_table_text_frames(shape.shapes, slide_idx)
                 except Exception:
@@ -598,7 +600,10 @@ class PPTXReplacer:
             authors_part = self.prs.part.part_related_by(
                 "http://schemas.openxmlformats.org/officeDocument/2006/relationships/commentAuthors"
             )
-            authors_xml = authors_part._element
+            authors_xml = getattr(authors_part, "_element", None)
+            if authors_xml is None:
+                authors_xml = etree.fromstring(authors_part.blob)
+                authors_part._element = authors_xml
         except Exception:
             authors_xml = self._create_comment_authors_part(name)
             if authors_xml is None:
@@ -617,12 +622,13 @@ class PPTXReplacer:
         new_author.set("initials", name[0] if name else "A")
         new_author.set("lastIdx", "0")
         new_author.set("clrIdx", "0")
+        authors_part.blob = etree.tostring(authors_xml, xml_declaration=True, encoding="UTF-8", standalone=True)
         return new_id
 
     def _create_comment_authors_part(self, name: str):
         """创建 commentAuthors.xml part"""
         try:
-            from pptx.opc.part import Part
+            from pptx.opc.package import Part
             from pptx.opc.packuri import PackURI
 
             P_NS = "http://schemas.openxmlformats.org/presentationml/2006/main"
@@ -638,9 +644,7 @@ class PPTXReplacer:
             part_name = PackURI("/ppt/commentAuthors.xml")
             xml_bytes = etree.tostring(authors_xml, xml_declaration=True, encoding="UTF-8", standalone=True)
 
-            authors_part = Part(
-                part_name, content_type, xml_bytes, self.prs.part.package
-            )
+            authors_part = Part(part_name, content_type, self.prs.part.package, xml_bytes)
             self.prs.part.relate_to(
                 authors_part,
                 "http://schemas.openxmlformats.org/officeDocument/2006/relationships/commentAuthors"
@@ -659,7 +663,7 @@ class PPTXReplacer:
 
     def _add_comment_xml(self, slide, text: str):
         """通过底层 XML 操作添加幻灯片批注"""
-        from pptx.opc.part import Part
+        from pptx.opc.package import Part
         from pptx.opc.packuri import PackURI
 
         P_NS = "http://schemas.openxmlformats.org/presentationml/2006/main"
@@ -673,7 +677,10 @@ class PPTXReplacer:
         for rel in slide_part.rels.values():
             if rel.reltype == CM_REL:
                 cm_part = rel.target_part
-                cm_list = cm_part._element
+                cm_list = getattr(cm_part, "_element", None)
+                if cm_list is None:
+                    cm_list = etree.fromstring(cm_part.blob)
+                    cm_part._element = cm_list
                 break
 
         if cm_list is None:
@@ -683,7 +690,7 @@ class PPTXReplacer:
 
             cm_list = etree.Element(f"{{{P_NS}}}cmLst")
             xml_bytes = etree.tostring(cm_list, xml_declaration=True, encoding="UTF-8", standalone=True)
-            cm_part = Part(cm_uri, CM_CT, xml_bytes, slide_part.package)
+            cm_part = Part(cm_uri, CM_CT, slide_part.package, xml_bytes)
             slide_part.relate_to(cm_part, CM_REL)
             cm_part._element = cm_list
 

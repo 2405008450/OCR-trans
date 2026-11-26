@@ -10,6 +10,7 @@
 import os
 import re
 import json
+from typing import Any, Dict, Optional
 from dotenv import load_dotenv
 from openai import OpenAI
 
@@ -83,7 +84,25 @@ _STATUS_API_ERROR  = "api_error"
 _DEFAULT_PENDING = {"is_correct": True, "errors": [], "source_issues": [], "_pending": True}
 
 
-def _call_llm(seqs_rows: list) -> dict:
+def _extract_response_meta(resp: Any, requested_max_tokens: Optional[int] = None) -> Dict[str, Any]:
+    """提取便于排查截断问题的底层响应元数据。"""
+    usage = getattr(resp, "usage", None)
+    completion_tokens = getattr(usage, "completion_tokens", None)
+    if completion_tokens is None and isinstance(usage, dict):
+        completion_tokens = usage.get("completion_tokens")
+
+    finish_reason = None
+    if getattr(resp, "choices", None):
+        finish_reason = getattr(resp.choices[0], "finish_reason", None)
+
+    return {
+        "finish_reason": finish_reason,
+        "completion_tokens": completion_tokens,
+        "max_tokens": requested_max_tokens,
+    }
+
+
+def _call_llm(seqs_rows: list) -> tuple:
     """
     发送一批 (seq, row) 给模型，返回 {seq: result} 字典。
     seq 是调用方指定的序号，与块内位置解耦。
@@ -119,6 +138,8 @@ def _call_llm(seqs_rows: list) -> dict:
 待检查内容：
 {combined}
 """
+    requested_max_tokens = None
+
     try:
         resp = client.chat.completions.create(
             model="google/gemini-3.8-flash",  # google/gemini-3.5-flash
@@ -128,12 +149,18 @@ def _call_llm(seqs_rows: list) -> dict:
         )
     except Exception as e:
         print(f"    ❌ 模型API调用异常: {e}")
-        return {}, _STATUS_API_ERROR
+        return {}, _STATUS_API_ERROR, {
+            "finish_reason": None,
+            "completion_tokens": None,
+            "max_tokens": requested_max_tokens,
+            "api_error": str(e),
+        }
 
+    response_meta = _extract_response_meta(resp, requested_max_tokens=requested_max_tokens)
     raw_content = resp.choices[0].message.content if resp.choices else ""
     parsed, status = _safe_parse_json(raw_content)
     seq_map = {item.get("seq", seqs_rows[i][0]): item for i, item in enumerate(parsed)}
-    return seq_map, status
+    return seq_map, status, response_meta
 
 
 def _llm_check_block(block: list, max_retry: int = 1) -> list:
@@ -146,10 +173,11 @@ def _llm_check_block(block: list, max_retry: int = 1) -> list:
     """
     seqs_rows = [(seq, r) for seq, (_, r) in enumerate(block)]
 
-    seq_map, status = _call_llm(seqs_rows)
+    seq_map, status, response_meta = _call_llm(seqs_rows)
 
     # 记录每条缺失的最后异常原因
     last_status = {seq: status for seq, _ in seqs_rows if seq not in seq_map}
+    last_meta = {seq: response_meta for seq, _ in seqs_rows if seq not in seq_map}
 
     for _ in range(max_retry):
         missing = [(seq, r) for seq, r in seqs_rows if seq not in seq_map]
@@ -162,11 +190,12 @@ def _llm_check_block(block: list, max_retry: int = 1) -> list:
             _STATUS_OK:         "模型漏返部分条目",
         }.get(status, status)
         print(f"    ⚠️  {len(missing)} 条未获有效结果（{reason_label}），补发重试...")
-        retry_map, status = _call_llm(missing)
+        retry_map, status, response_meta = _call_llm(missing)
         seq_map.update(retry_map)
         for seq, _ in missing:
             if seq not in retry_map:
                 last_status[seq] = status
+                last_meta[seq] = response_meta
 
     still_missing = [seq for seq, _ in seqs_rows if seq not in seq_map]
     if still_missing:
@@ -174,6 +203,7 @@ def _llm_check_block(block: list, max_retry: int = 1) -> list:
     for seq in still_missing:
         pending = _DEFAULT_PENDING.copy()
         pending["_error_status"] = last_status.get(seq, "unknown")
+        pending["_response_meta"] = last_meta.get(seq, {}).copy()
         seq_map[seq] = pending
 
     return [seq_map[seq] for seq, _ in seqs_rows]

@@ -138,8 +138,36 @@ class _InvalidAIReply(Exception):
     """模型有响应，但内容不能作为有效检查结果（空 / 被截断 / 无法解析）。"""
 
 
-def _chat(system_prompt: str, prompt: str) -> Tuple[str, str]:
-    """调用 LLM，返回 (content, finish_reason)。无 choices 视为无效响应。"""
+def _extract_response_meta(resp, requested_max_tokens: Optional[int] = None) -> Dict[str, Optional[object]]:
+    """提取便于排查截断问题的底层响应元数据。"""
+    usage = getattr(resp, "usage", None)
+    completion_tokens = getattr(usage, "completion_tokens", None)
+    if completion_tokens is None and isinstance(usage, dict):
+        completion_tokens = usage.get("completion_tokens")
+
+    finish_reason = None
+    if getattr(resp, "choices", None):
+        finish_reason = getattr(resp.choices[0], "finish_reason", None)
+
+    return {
+        "finish_reason": finish_reason,
+        "completion_tokens": completion_tokens,
+        "max_tokens": requested_max_tokens,
+    }
+
+
+def _format_response_meta(meta: Optional[Dict[str, Optional[object]]]) -> str:
+    meta = meta or {}
+    return (
+        f"finish_reason={meta.get('finish_reason')!r}, "
+        f"completion_tokens={meta.get('completion_tokens')!r}, "
+        f"max_tokens={meta.get('max_tokens')!r}"
+    )
+
+
+def _chat(system_prompt: str, prompt: str) -> Tuple[str, str, Dict[str, Optional[object]]]:
+    """调用 LLM，返回 (content, finish_reason, response_meta)。无 choices 视为无效响应。"""
+    requested_max_tokens = None
     resp = client.chat.completions.create(
         model=_MODEL,
         messages=[
@@ -151,7 +179,8 @@ def _chat(system_prompt: str, prompt: str) -> Tuple[str, str]:
     if not getattr(resp, "choices", None):
         raise _InvalidAIReply("返回为空（无 choices）")
     choice = resp.choices[0]
-    return choice.message.content or "", getattr(choice, "finish_reason", None) or ""
+    response_meta = _extract_response_meta(resp, requested_max_tokens=requested_max_tokens)
+    return choice.message.content or "", getattr(choice, "finish_reason", None) or "", response_meta
 
 
 def _parse_ai_reply(raw: str, finish_reason: str) -> List[Dict]:
@@ -195,22 +224,24 @@ def _parse_ai_reply(raw: str, finish_reason: str) -> List[Dict]:
 def _request_errors(call, where: str) -> List[Dict]:
     """
     带重试地请求一块文本的检查结果。
-    call() 返回 (content, finish_reason)。重试耗尽仍无有效回复则抛 AICheckIncompleteError。
+    call() 返回 (content, finish_reason, response_meta)。重试耗尽仍无有效回复则抛 AICheckIncompleteError。
     """
     reason = "未知原因"
+    last_meta: Optional[Dict[str, Optional[object]]] = None
     for attempt in range(_MAX_ATTEMPTS):
         try:
-            raw, finish_reason = call()
+            raw, finish_reason, response_meta = call()
+            last_meta = response_meta
             parsed = _parse_ai_reply(raw, finish_reason)
             if not parsed:
                 print("      ✓ 模型已正常返回：未发现问题")
             return parsed
         except _InvalidAIReply as e:
             reason = str(e)
-            detail = reason
+            detail = f"{reason}（{_format_response_meta(last_meta)}）"
         except Exception as e:
             reason = "API调用失败"
-            detail = f"调用失败: {e}"
+            detail = f"调用失败: {e}（{_format_response_meta(last_meta)}）"
         if attempt < _MAX_ATTEMPTS - 1:
             wait = (attempt + 1) * 10
             print(f"  ⚠️ {detail}，{wait}秒后重试...")
@@ -218,7 +249,8 @@ def _request_errors(call, where: str) -> List[Dict]:
         else:
             print(f"  ❌ {where} {detail}（已尝试 {_MAX_ATTEMPTS} 次）")
     raise AICheckIncompleteError(
-        f"AI 检查未完成，结果不可信，请重新检查。{where}：{reason}（已重试 {_MAX_ATTEMPTS - 1} 次）。"
+        f"AI 检查未完成，结果不可信，请重新检查。{where}：{reason}"
+        f"（{_format_response_meta(last_meta)}；已重试 {_MAX_ATTEMPTS - 1} 次）。"
     )
 
 
@@ -240,8 +272,8 @@ def _filter_errors(parsed: List[Dict]) -> List[Dict]:
     return filtered
 
 
-def _compare_texts(original_text: str, translated_text: str) -> Tuple[str, str]:
-    """调用 LLM 对比一段原文/译文，返回 (原始响应, finish_reason)。"""
+def _compare_texts(original_text: str, translated_text: str) -> Tuple[str, str, Dict[str, Optional[object]]]:
+    """调用 LLM 对比一段原文/译文，返回 (原始响应, finish_reason, response_meta)。"""
     prompt = _PROMPT_TEMPLATE.format(orig=original_text, trans=translated_text)
     return _chat("你是中译英译文合规审校员，只输出JSON数组，不做多余解释。", prompt)
 
@@ -347,8 +379,8 @@ _BILINGUAL_PROMPT_TEMPLATE = """# 文件类型：双语对照或者多语种对�
 """
 
 
-def _compare_bilingual_text(text: str) -> Tuple[str, str]:
-    """调用 LLM 对比单份双语对照文本，返回 (原始响应, finish_reason)。"""
+def _compare_bilingual_text(text: str) -> Tuple[str, str, Dict[str, Optional[object]]]:
+    """调用 LLM 对比单份双语对照文本，返回 (原始响应, finish_reason, response_meta)。"""
     prompt = _BILINGUAL_PROMPT_TEMPLATE.format(doc=text)
     return _chat("你是中译英以及其他语种译文合规审校员，只输出JSON数组，不做多余解释。", prompt)
 

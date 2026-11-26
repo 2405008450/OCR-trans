@@ -443,6 +443,16 @@ _PENDING_REASON_LABEL = {
 }
 
 
+def _format_pending_ai_meta(idx: int, result: dict) -> str:
+    meta = result.get("_response_meta") or {}
+    return (
+        f"idx={idx}, status={result.get('_error_status')}, "
+        f"finish_reason={meta.get('finish_reason')!r}, "
+        f"completion_tokens={meta.get('completion_tokens')!r}, "
+        f"max_tokens={meta.get('max_tokens')!r}"
+    )
+
+
 def _raise_if_ai_incomplete(label: str, ai_map: dict) -> None:
     """
     _llm_check_block 在重试后仍无有效结果的行会被标记 _pending。
@@ -452,6 +462,8 @@ def _raise_if_ai_incomplete(label: str, ai_map: dict) -> None:
     if not pending:
         return
     reasons = sorted({_PENDING_REASON_LABEL.get(v.get("_error_status"), "未知原因") for v in pending.values()})
+    debug_lines = [_format_pending_ai_meta(idx, result) for idx, result in sorted(pending.items())[:5]]
+    print("  [AI调试] 未完成条目底层响应: " + " | ".join(debug_lines))
     raise AICheckIncompleteError(
         f"AI 检查未完成，结果不可信，请重新检查。{label}有 {len(pending)}/{len(ai_map)} 行"
         f"未获得有效 AI 结果（{'、'.join(reasons)}）。"

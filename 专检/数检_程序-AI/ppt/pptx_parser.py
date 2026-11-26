@@ -57,7 +57,7 @@ def _extract_shapes(shapes, texts: list):
     """递归提取所有形状中的文本（包括组合形状、表格）"""
     for shape in shapes:
         # 组合形状：递归进入
-        if shape.shape_type == 6:  # MSO_SHAPE_TYPE.GROUP
+        if getattr(shape, "_element", None) is not None and shape._element.tag.endswith("}grpSp"):
             try:
                 _extract_shapes(shape.shapes, texts)
             except Exception:
