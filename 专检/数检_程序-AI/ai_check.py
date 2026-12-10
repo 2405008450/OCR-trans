@@ -68,7 +68,7 @@ def llm_check_block(src_text: str, tgt_text: str) -> dict:
 {tgt_text}
 """
     resp = client.chat.completions.create(
-        model="google/gemini-3.5-flash",
+        model="google/gemini-4-hydrogen",
         messages=[{"role": "system", "content": "只输出JSON"},
                   {"role": "user", "content": prompt}],
         temperature=0,

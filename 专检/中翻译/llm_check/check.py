@@ -100,7 +100,7 @@ class Match:
                     "HTTP-Referer": "<YOUR_SITE_URL>",  # Optional. Site URL for rankings on openrouter.ai.
                     "X-Title": "<YOUR_SITE_NAME>",  # Optional. Site title for rankings on openrouter.ai.
                 },
-                model=get_model_name("google/gemini-3.1-pro-preview"),
+                model=get_model_name("google/gemini-4-carbon"),
                 max_tokens=65536,
                 messages=[
                     {"role": "system",

@@ -605,7 +605,7 @@ async def run_number_check(
     single_file: Optional[UploadFile] = File(None),
     mode: Optional[str] = Query(None),
     gemini_route: str = Query("openrouter"),
-    model_name: str = Query("gemini-3.1-pro-preview"),
+    model_name: str = Query("gemini-4-carbon"),
 ):
     resolved_mode = (mode or get_number_check_default_mode()).strip().lower()
     if resolved_mode in {"excel", "alignment_excel", "single"}:
@@ -653,7 +653,7 @@ async def get_number_check_config():
     source_hf_file_extensions = sorted(HEADER_FOOTER_EXTENSIONS)
     return {
         "models": get_number_check_models(),
-        "default_model": "gemini-3.1-pro-preview",
+        "default_model": "gemini-4-carbon",
         "routes": get_gemini_routes(),
         "default_route": "openrouter",
         "default_mode": get_number_check_default_mode(),

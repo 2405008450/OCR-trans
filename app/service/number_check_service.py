@@ -112,15 +112,15 @@ NUMBER_CHECK_MODELS: Dict[str, Dict[str, str]] = {
         "label": "快速版V2",
         "description": "速度更快，适合常规数字核对场景。",
     },
-    "gemini-3.5-flash": {
+    "gemini-4-hydrogen": {
         "label": "快速版V3",
         "description": "OpenRouter 新模型，适合常规数字核对场景。",
     },
-    "gemini-3.7-flash": {
+    "gemini-4-neon": {
         "label": "快速版V5",
         "description": "新一代 Flash 模型，适合常规数字核对场景。",
     },
-    "gemini-3.1-pro-preview": {
+    "gemini-4-carbon": {
         "label": "老旗舰V2",
         "description": "推理更强，适合复杂编号和上下文判断场景。",
     },
@@ -130,15 +130,15 @@ NUMBER_CHECK_MODEL_ALIASES: Dict[str, str] = {
     "gemini-3-flash-preview": "gemini-3-flash-preview",
     "google/gemini-3-flash-preview": "gemini-3-flash-preview",
     "gemini 3 flash preview": "gemini-3-flash-preview",
-    "gemini-3.5-flash": "gemini-3.5-flash",
-    "google/gemini-3.5-flash": "gemini-3.5-flash",
-    "gemini 3.5 flash": "gemini-3.5-flash",
-    "gemini-3.7-flash": "gemini-3.7-flash",
-    "google/gemini-3.7-flash": "gemini-3.7-flash",
-    "gemini 3.7 flash": "gemini-3.7-flash",
-    "gemini-3.1-pro-preview": "gemini-3.1-pro-preview",
-    "google/gemini-3.1-pro-preview": "gemini-3.1-pro-preview",
-    "gemini 3.1 pro preview": "gemini-3.1-pro-preview",
+    "gemini-3.5-flash": "gemini-4-hydrogen",
+    "google/gemini-3.5-flash": "gemini-4-hydrogen",
+    "gemini 3.5 flash": "gemini-4-hydrogen",
+    "gemini-3.7-flash": "gemini-4-neon",
+    "google/gemini-3.7-flash": "gemini-4-neon",
+    "gemini 3.7 flash": "gemini-4-neon",
+    "gemini-3.1-pro-preview": "gemini-4-carbon",
+    "google/gemini-3.1-pro-preview": "gemini-4-carbon",
+    "gemini 3.1 pro preview": "gemini-4-carbon",
 }
 
 
@@ -151,7 +151,7 @@ def get_number_check_default_mode() -> str:
 
 
 def normalize_number_check_model(model_name: Optional[str]) -> str:
-    candidate = (model_name or "gemini-3.1-pro-preview").strip()
+    candidate = (model_name or "gemini-4-carbon").strip()
     key = NUMBER_CHECK_MODEL_ALIASES.get(candidate.lower(), candidate)
     if key not in NUMBER_CHECK_MODELS:
         raise ValueError(f"不支持的数字专检模型: {model_name}")
@@ -687,7 +687,7 @@ async def run_number_check_task(
     task_id: str = "",
     display_no: Optional[str] = None,
     gemini_route: str = "openrouter",
-    model_name: str = "gemini-3.1-pro-preview",
+    model_name: str = "gemini-4-carbon",
 ) -> Dict[str, Any]:
     normalized_mode = _normalize_number_check_mode(mode)
     model_name = normalize_number_check_model(model_name)

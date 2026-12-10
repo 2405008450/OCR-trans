@@ -37,18 +37,18 @@ const ETA_TIME_ZONE = 'Asia/Shanghai';
 const MODEL_DISPLAY_NAMES = {
     'gemini-3-flash-preview': '快速版',
     'google/gemini-3-flash-preview': '快速版',
-    'gemini-3.5-flash': '快速版V3',
-    'google/gemini-3.5-flash': '快速版V3',
-    'gemini-3.7-flash': '快速版V5',
-    'google/gemini-3.7-flash': '快速版V5',
-    'gemini-3.1-pro-preview': '老旗舰',
-    'google/gemini-3.1-pro-preview': '老旗舰',
+    'gemini-4-hydrogen': '快速版V3',
+    'google/gemini-4-hydrogen': '快速版V3',
+    'gemini-4-neon': '快速版V5',
+    'google/gemini-4-neon': '快速版V5',
+    'gemini-4-carbon': '老旗舰',
+    'google/gemini-4-carbon': '老旗舰',
 };
 
 let pollingTimer = null;
 let defaultRoute = 'openrouter';
 let modelConfig = {};
-let defaultModel = 'google/gemini-3.1-pro-preview';
+let defaultModel = 'google/gemini-4-carbon';
 let defaultMode = 'double';
 let currentMode = 'double';
 let modeConfig = {};
@@ -100,15 +100,15 @@ async function loadConfig() {
     } catch (error) {
         console.error(error);
         modelConfig = {
-            'google/gemini-3.5-flash': {
+            'google/gemini-4-hydrogen': {
                 label: '快速版V3',
                 description: '适合常规中翻专检场景。',
             },
-            'google/gemini-3.7-flash': {
+            'google/gemini-4-neon': {
                 label: '快速版V5',
                 description: '新一代 Flash 模型，适合常规中翻专检场景。',
             },
-            'google/gemini-3.1-pro-preview': {
+            'google/gemini-4-carbon': {
                 label: '老旗舰',
                 description: '推理更强，适合复杂规则和上下文判断场景。',
             },

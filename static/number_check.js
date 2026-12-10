@@ -35,19 +35,19 @@ const POLL_INTERVAL = 1000;
 const MODEL_DISPLAY_NAMES = {
     'gemini-3-flash-preview': '快速版V2',
     'google/gemini-3-flash-preview': '快速版V2',
-    'gemini-3.5-flash': '快速版V3',
-    'google/gemini-3.5-flash': '快速版V3',
-    'gemini-3.7-flash': '快速版V5',
-    'google/gemini-3.7-flash': '快速版V5',
-    'gemini-3.1-pro-preview': '老旗舰V2',
-    'google/gemini-3.1-pro-preview': '老旗舰V2',
+    'gemini-4-hydrogen': '快速版V3',
+    'google/gemini-4-hydrogen': '快速版V3',
+    'gemini-4-neon': '快速版V5',
+    'google/gemini-4-neon': '快速版V5',
+    'gemini-4-carbon': '老旗舰V2',
+    'google/gemini-4-carbon': '老旗舰V2',
 };
 
 let pollingTimer = null;
 let modelConfig = {};
 let modeConfig = {};
 let defaultRoute = 'openrouter';
-let defaultModel = 'gemini-3.1-pro-preview';
+let defaultModel = 'gemini-4-carbon';
 let defaultMode = 'alignment';
 let currentMode = 'alignment';
 let streamLogWrap = null;
@@ -111,9 +111,9 @@ async function loadConfig() {
     } catch (error) {
         console.error(error);
         modelConfig = {
-            'gemini-3.5-flash': { label: '快速版V3', description: '适合常规数字核对场景。' },
-            'gemini-3.7-flash': { label: '快速版V5', description: '新一代 Flash 模型，适合常规数字核对场景。' },
-            'gemini-3.1-pro-preview': { label: '老旗舰V2', description: '推理更强，适合复杂编号和上下文判断场景。' },
+            'gemini-4-hydrogen': { label: '快速版V3', description: '适合常规数字核对场景。' },
+            'gemini-4-neon': { label: '快速版V5', description: '新一代 Flash 模型，适合常规数字核对场景。' },
+            'gemini-4-carbon': { label: '老旗舰V2', description: '推理更强，适合复杂编号和上下文判断场景。' },
         };
         modeConfig = {
             alignment: { description: '上传含“原文”“译文”两列的双语对照 Excel；如需生成修订版，可再上传译文文件。' },

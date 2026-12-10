@@ -23,7 +23,7 @@ from app.service.libreoffice_service import convert_doc_to_docx_via_libreoffice
 
 
 ZHONGFANYI_DEFAULT_GEMINI_ROUTE = GEMINI_ROUTE_OPENROUTER
-ZHONGFANYI_DEFAULT_MODEL = "google/gemini-3.1-pro-preview"
+ZHONGFANYI_DEFAULT_MODEL = "google/gemini-4-carbon"
 ZHONGFANYI_MODE_DOUBLE = "double"
 ZHONGFANYI_MODE_SINGLE = "single"
 ZHONGFANYI_SINGLE_FILE_EXTENSIONS = [".docx", ".doc", ".pdf", ".xlsx", ".xls", ".pptx"]
@@ -35,15 +35,15 @@ ZHONGFANYI_MODELS: Dict[str, Dict[str, str]] = {
         "label": "快速版",
         "description": "速度更快，适合常规中翻专检场景。",
     },
-    "google/gemini-3.5-flash": {
+    "google/gemini-4-hydrogen": {
         "label": "快速版V3",
         "description": "OpenRouter 新模型，适合常规中翻专检场景。",
     },
-    "google/gemini-3.7-flash": {
+    "google/gemini-4-neon": {
         "label": "快速版V5",
         "description": "新一代 Flash 模型，适合常规中翻专检场景。",
     },
-    "google/gemini-3.1-pro-preview": {
+    "google/gemini-4-carbon": {
         "label": "老旗舰",
         "description": "推理更强，适合复杂规则和上下文判断场景。",
     },
@@ -52,15 +52,15 @@ ZHONGFANYI_MODEL_ALIASES: Dict[str, str] = {
     "gemini-3-flash-preview": "google/gemini-3-flash-preview",
     "google/gemini-3-flash-preview": "google/gemini-3-flash-preview",
     "gemini 3 flash preview": "google/gemini-3-flash-preview",
-    "gemini-3.5-flash": "google/gemini-3.5-flash",
-    "google/gemini-3.5-flash": "google/gemini-3.5-flash",
-    "gemini 3.5 flash": "google/gemini-3.5-flash",
-    "gemini-3.7-flash": "google/gemini-3.7-flash",
-    "google/gemini-3.7-flash": "google/gemini-3.7-flash",
-    "gemini 3.7 flash": "google/gemini-3.7-flash",
-    "gemini-3.1-pro-preview": "google/gemini-3.1-pro-preview",
-    "google/gemini-3.1-pro-preview": "google/gemini-3.1-pro-preview",
-    "gemini 3.1 pro preview": "google/gemini-3.1-pro-preview",
+    "gemini-3.5-flash": "google/gemini-4-hydrogen",
+    "google/gemini-3.5-flash": "google/gemini-4-hydrogen",
+    "gemini 3.5 flash": "google/gemini-4-hydrogen",
+    "gemini-3.7-flash": "google/gemini-4-neon",
+    "google/gemini-3.7-flash": "google/gemini-4-neon",
+    "gemini 3.7 flash": "google/gemini-4-neon",
+    "gemini-3.1-pro-preview": "google/gemini-4-carbon",
+    "google/gemini-3.1-pro-preview": "google/gemini-4-carbon",
+    "gemini 3.1 pro preview": "google/gemini-4-carbon",
 }
 
 _task_progress: Dict[str, Dict[str, Any]] = {}

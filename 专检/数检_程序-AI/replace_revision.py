@@ -1374,7 +1374,9 @@ def _replace_across_paragraphs(
         runs = [scored[0][1]]
     run_start = runs[0]
 
-    edits = plan_edits(anchor_tokens, new_value.split())
+    # 每个锚点 token 所在段落，供纯删除时选同段落的陪同 token
+    anchor_paras = [flat[run_start + k].para for k in range(len(anchor_tokens))]
+    edits = plan_edits(anchor_tokens, new_value.split(), paras=anchor_paras)
     if edits is None:
         return False, ""
     located = []

@@ -84,10 +84,13 @@ class _NumberingResolver:
                 nf = lvl.find(".//w:numFmt", NS)
                 lt = lvl.find(".//w:lvlText", NS)
                 st = lvl.find(".//w:start", NS)
+                sf = lvl.find("w:suff", NS)
                 self.abstract_num_map[abs_id][ilvl] = {
                     "format": nf.get(f"{{{W_NS}}}val") if nf is not None else "decimal",
                     "text": lt.get(f"{{{W_NS}}}val") if lt is not None else "%1.",
                     "start": int(st.get(f"{{{W_NS}}}val", "1")) if st is not None else 1,
+                    # 编号与正文之间的分隔方式：tab（Word 默认）/ space / nothing
+                    "suff": sf.get(f"{{{W_NS}}}val", "tab") if sf is not None else "tab",
                 }
 
         for num in tree.findall(".//w:num", NS):
@@ -112,6 +115,9 @@ class _NumberingResolver:
                     nf = lvl.find(".//w:numFmt", NS)
                     lt = lvl.find(".//w:lvlText", NS)
                     st = lvl.find(".//w:start", NS)
+                    sf = lvl.find("w:suff", NS)
+                    if sf is not None:
+                        oi["suff"] = sf.get(f"{{{W_NS}}}val", "tab")
                     if nf is not None:
                         oi["format"] = nf.get(f"{{{W_NS}}}val")
                     if lt is not None:
@@ -202,6 +208,14 @@ class _NumberingResolver:
 
     def resolve(self, p_elem) -> Optional[str]:
         """计算段落的自动编号文本，返回 None 表示无编号"""
+        result = self.resolve_with_suffix(p_elem)
+        return None if result is None else result[0]
+
+    def resolve_with_suffix(self, p_elem) -> Optional[Tuple[str, str]]:
+        """计算段落的自动编号文本及分隔方式 (text, suff)，返回 None 表示无编号。
+
+        suff 与 w:suff 取值一致：tab / space / nothing。
+        """
         pPr = p_elem.find(f"{{{W_NS}}}pPr")
         if pPr is None:
             return None
@@ -258,7 +272,7 @@ class _NumberingResolver:
                 formatted = self._format_number(self.level_counters[lk], linfo["format"])
                 tmpl = tmpl.replace(ph, formatted)
 
-        return tmpl
+        return tmpl, li.get("suff", "tab")
 
 
 def convert_toc_to_static(doc_path: str) -> bool:
@@ -602,9 +616,10 @@ def convert_numbering_to_static(doc_path: str) -> bool:
             nonlocal count
             root = tree.getroot()
             for p in root.iter(f"{{{W_NS}}}p"):
-                num_text = resolver.resolve(p)
-                if num_text is None:
+                resolved = resolver.resolve_with_suffix(p)
+                if resolved is None:
                     continue
+                num_text, suff = resolved
                 print(f"正在转换第 {count + 1} 处编号: {num_text}")
                 pPr = p.find(f"{{{W_NS}}}pPr")
 
@@ -619,6 +634,14 @@ def convert_numbering_to_static(doc_path: str) -> bool:
                 new_t = etree.SubElement(new_r, f"{{{W_NS}}}t")
                 new_t.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
                 new_t.text = num_text
+
+                # 补回编号与正文之间的分隔（w:suff）。不补的话 "1." 和手打的 "I." 会粘成 "1.I."，
+                # 检查侧读到的文字与写回侧就对不上。
+                if num_text:
+                    if suff == "space":
+                        new_t.text = num_text + " "
+                    elif suff != "nothing":
+                        etree.SubElement(new_r, f"{{{W_NS}}}tab")
 
                 # 移到段落开头
                 p.remove(new_r)

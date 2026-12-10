@@ -58,15 +58,24 @@ def spans_multiple_paragraphs(flat: Sequence[Token], start: int, length: int) ->
     return len({t.para for t in flat[start:start + length]}) > 1
 
 
-def plan_edits(old_tokens: Sequence[str], new_tokens: Sequence[str]) -> Optional[List[Edit]]:
+def plan_edits(old_tokens: Sequence[str], new_tokens: Sequence[str],
+               paras: Optional[Sequence[int]] = None) -> Optional[List[Edit]]:
     """
     token 级 diff，得到真正要改的片段。
       替换：旧片段 → 新片段
-      纯删除：连同前一个 token 一起（"1% 1%" → "1%"）；删的是开头时连同后一个
+      纯删除：连同相邻 token 一起（"1% 1%" → "1%"）；优先前一个，删的是开头时用后一个
       纯新增：连同前一个 token 一起；新增在开头时连同后一个
     无法安全表达（整段被删光、改动区间相互重叠）时返回 None。
+
+    paras：old_tokens 中各 token 所在的段落下标（可选）。给出时，纯删除只挑与被删 token
+    同一段落的相邻 token 作陪同，避免陪同 token 落在相邻段落、导致改动横跨段落。
+    例如删掉段首的自动编号 "1."，前一个 token 是上一段末尾的 "1.5"，就不该拿来陪同。
     """
     old, new = list(old_tokens), list(new_tokens)
+
+    def same_para(a: int, b: int) -> bool:
+        return paras is None or paras[a] == paras[b]
+
     matcher = difflib.SequenceMatcher(None, old, new, autojunk=False)
     edits: List[Edit] = []
     for tag, i1, i2, j1, j2 in matcher.get_opcodes():
@@ -75,7 +84,12 @@ def plan_edits(old_tokens: Sequence[str], new_tokens: Sequence[str]) -> Optional
         if tag == "replace":
             edits.append(Edit(i1, i2, tuple(new[j1:j2])))
         elif tag == "delete":
-            if i1 > 0:
+            # 删除段 old[i1:i2] 的所有 token 必须与陪同 token 同段，否则换一侧
+            if i1 > 0 and same_para(i1 - 1, i1):
+                edits.append(Edit(i1 - 1, i2, (old[i1 - 1],)))
+            elif i2 < len(old) and same_para(i2 - 1, i2):
+                edits.append(Edit(i1, i2 + 1, (old[i2],)))
+            elif i1 > 0:
                 edits.append(Edit(i1 - 1, i2, (old[i1 - 1],)))
             elif i2 < len(old):
                 edits.append(Edit(i1, i2 + 1, (old[i2],)))

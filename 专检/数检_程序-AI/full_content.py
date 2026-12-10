@@ -507,6 +507,26 @@ def _row_context(tr: etree._Element) -> str:
     return "\t".join(cells)
 
 
+def _paragraphs_text(container: etree._Element, skip: set[int]) -> str:
+    """
+    收集单元格或文本框内的文字，段落之间用换行分隔。
+
+    若直接把所有 w:t 拼接，单元格里的 "I" "II" "III" "4" 会变成 "IIIIII4"，
+    "6." "7" "8" 会变成 "6.78"。AI 看不出段落边界，给出的锚点也无法在文档里按段落找到。
+    """
+    paragraphs: list[str] = []
+    for p in container.iter(_qn("w:p")):
+        if id(p) in skip:
+            continue
+        text = "".join(
+            wt.text for wt in p.iter(_qn("w:t"))
+            if wt.text and id(wt) not in skip
+        )
+        if text.strip():
+            paragraphs.append(text)
+    return "\n".join(paragraphs).strip()
+
+
 # ── 主扫描函数 ───────────────────────────────────────────────────────────────
 def _scan_tree(
     root: etree._Element,
@@ -548,12 +568,7 @@ def _scan_tree(
         if node.tag == _qn("w:txbxContent"):
             for desc in list(node.iter()):
                 handled.add(id(desc))
-            parts: list[str] = []
-            for wt in list(node.iter(_qn("w:t"))):
-                if id(wt) in skip or not wt.text:
-                    continue
-                parts.append(wt.text)
-            text = "".join(parts).strip()
+            text = _paragraphs_text(node, skip)
             if text:
                 segments.append(Segment(source="textbox", text=text, para_index=para_idx))
                 para_idx += 1
@@ -565,12 +580,7 @@ def _scan_tree(
                 handled.add(id(desc))
             tr   = node.getparent()
             rctx = _row_context(tr) if tr is not None and tr.tag == _qn("w:tr") else ""
-            parts = []
-            for wt in list(node.iter(_qn("w:t"))):
-                if id(wt) in skip or not wt.text:
-                    continue
-                parts.append(wt.text)
-            cell_text = "".join(parts).strip()
+            cell_text = _paragraphs_text(node, skip)
             if cell_text:
                 segments.append(Segment(
                     source="table", text=cell_text,
