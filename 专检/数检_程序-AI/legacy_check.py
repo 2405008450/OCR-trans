@@ -26,6 +26,7 @@ from full_content import scan_docx
 from header_extractor import extract_headers
 from footer_extractor import extract_footers
 from text_splitter import split_text_pair, split_bilingual_text, _count_chars
+from omission_guard import apply_omission_guard
 from excel.clean_json import parse_json_content
 from clean_replace_duplicates import clean_suggestion
 
@@ -107,11 +108,16 @@ _PROMPT_TEMPLATE = """# 角色
    - 严格检查译文中的日期表达是否符合目标语言的语法习惯与标点规范（例如：英文January 2025 – July 2026翻译成中文通常使用“2025年1月至2026年7月”或“2025年1月-2026年7月”，避免出现生硬直译、中英混杂的连接符如“ - ”、多余的句号或颠倒的年月语序，如英文July 2026翻译成7月。 2026这种不规范写法）。
    - 若日期数值本身正确，但因**格式、连接符、标点或语序**不符合目标语言习惯而导致表达翻译错误，亦须作为“日期格式错误”进行拦截并修正。
 8. 最小拆分原则：一句话内多个数值错误须拆分为多个 JSON 对象，"译文数值"/"替换锚点"精确到具体错误片段。
+9. 分块窗口说明：【原文】和【译文】只是整篇文档中截取的局部片段，首尾几行可能因切分而不完整、两侧不一定恰好对应。
+   - 仅因片段开头或结尾的内容在另一侧看不到，不得判为漏译或多译；译文片段内已经出现的内容不算漏译。
+   - 判定"漏译"前，先在整个【译文】片段里查找该内容是否已经出现（可能位置不同或措辞略有差异）。
+   - 漏译的"原文数值"必须是【原文】中逐字存在的连续片段，严禁编造原文中没有的编号、表名、化合物名。
+   - 原文中重复出现的固定段落（如多处相同的定义句），"替换锚点"必须带上能区分位置的前后文；无法唯一定位时不要输出。
 
 # 工作流程:
 - Step 1: 扫描原文句子，提取所有数值/日期/编号/单位。
 - Step 2: 扫描对应译文句子，提取对应的数值信息。
-- Step 3: 安照审查规则逐一比对检查。若发现任何翻译后译文与原文中的数值的不一致，按照最小拆分原则标记为错误。
+- Step 3: 对齐后按照照审查规则逐一比对检查。若发现任何翻译后译文与原文中的数值的不一致，按照最小拆分原则标记为错误。
 
 # 判定标准示例 (Few-shot)：
 1. 允许的转换
@@ -310,28 +316,39 @@ def _compare_with_split(orig_txt: str, trans_txt: str, name: str) -> List[Dict]:
         print(f"  ⚠️ {name}原文或译文为空，跳过")
         return []
 
-    pairs = split_text_pair(orig_txt, trans_txt)
+    pairs = split_text_pair(orig_txt, trans_txt, with_flags=True)
     num_parts = len(pairs)
+    trans_lines = trans_txt.split("\n")
+    guard_dropped: List[Dict] = []
 
-    def _process_one(orig_chunk: str, trans_chunk: str, where: str) -> List[Dict]:
+    def _process_one(orig_chunk: str, trans_chunk: str, where: str,
+                     trans_range: Tuple[int, int], boundary_safe: bool) -> List[Dict]:
         parsed = _request_errors(lambda: _compare_texts(orig_chunk, trans_chunk), where)
-        return _filter_errors(parsed)
+        kept, dropped = apply_omission_guard(
+            _filter_errors(parsed), orig_chunk, trans_chunk,
+            trans_lines, trans_range, boundary_safe,
+        )
+        guard_dropped.extend(dropped)
+        return kept
 
     if num_parts <= 1:
         print(f"  📄 {name}文本较短（{_count_chars(orig_txt)} 字），直接对比")
-        return _process_one(orig_txt, trans_txt, f"{name}")
+        return _process_one(orig_txt, trans_txt, f"{name}", (0, len(trans_lines)), True)
 
     print(f"  📄 {name}文本较长（原文 {_count_chars(orig_txt)} 字），分割为 {num_parts} 块进行对比")
 
     all_errors: List[Dict] = []
     seen_keys = set()
 
-    for i, (orig_chunk, trans_chunk, *_rest) in enumerate(pairs, 1):
+    for i, (orig_chunk, trans_chunk, _orig_range, trans_range, boundary_safe) in enumerate(pairs, 1):
         print(f"    --- {name} 第 {i}/{num_parts} 块 ---")
+        if not boundary_safe:
+            print(f"      ⚠️ 本块两侧边缘未对齐，漏译/多译结论只进报告，不自动写回")
         if not orig_chunk.strip() or not trans_chunk.strip():
             print(f"      ⚠️ 块内容为空，跳过")
             continue
-        items = _process_one(orig_chunk, trans_chunk, f"{name}第 {i}/{num_parts} 块")
+        items = _process_one(orig_chunk, trans_chunk, f"{name}第 {i}/{num_parts} 块",
+                             trans_range, boundary_safe)
         chunk_count = 0
         for item in items:
             dedup_key = (
@@ -348,6 +365,11 @@ def _compare_with_split(orig_txt: str, trans_txt: str, name: str) -> List[Dict]:
     for idx, item in enumerate(all_errors, 1):
         item["错误编号"] = str(idx)
 
+    if guard_dropped:
+        print(f"  🛡️ 校验丢弃 {len(guard_dropped)} 条疑似误报（补回内容在译文中已存在）")
+    report_only = sum(1 for e in all_errors if e.get("_report_only"))
+    if report_only:
+        print(f"  🛡️ 其中 {report_only} 条仅报告不写回")
     print(f"  📊 {name}合并完成: 共 {len(all_errors)} 个不重复问题")
     return all_errors
 
@@ -380,7 +402,7 @@ _BILINGUAL_PROMPT_TEMPLATE = """# 文件类型：双语对照或者多语种对�
 # 工作流程:
 - Step 1: 扫描原文句子，提取所有数值/日期/编号/单位。
 - Step 2: 扫描对应译文句子，提取对应的数值信息。
-- Step 3: 安照审查规则逐一比对检查。若发现任何翻译后译文与原文中的数值的不一致，按照最小拆分原则标记为错误。
+- Step 3: 对齐后按照审查规则逐一比对检查。若发现任何翻译后译文与原文中的数值的不一致，按照最小拆分原则标记为错误。
 
 # 判定标准示例 (Few-shot)：
 1. 允许的转换
@@ -575,6 +597,8 @@ def collect_legacy_tasks(errors_by_region: Dict[str, List[Dict]],
 
     for region, errors in errors_by_region.items():
         for err_no, err in enumerate(errors, 1):
+            if err.get("_report_only"):
+                skipped.append((region, err_no, err.get("_guard_note") or "仅报告")); continue
             isc = err.get("is_source_consistent")
             if isc is True or (isinstance(isc, str) and isc.lower() == "true"):
                 skipped.append((region, err_no, "原译一致，疑似原文问题")); continue

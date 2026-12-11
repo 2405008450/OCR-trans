@@ -1,0 +1,119 @@
+{
+  "body": [
+    {
+      "错误编号": "1",
+      "原文上下文": "R5s is independently selected from H, D, halogen, CN, -L-ORa, -L-SRa, -L-NRaR'a, -L-C(O)Ra, -L-C(O)ORa, -L-C(O)NRaR'a, -L-OC(O)Ra, -L-NR'aC(O)Ra, -L-S(O)Ra, -L-S(O)2Ra, -L-S(O)ORa, -L-S(O)2ORa, -L-S(O)NRaR'a, -L-S(O)2NRaR'a, -L-OS(O)Ra, -L-NR'aS(O)Ra, -L-OS(O)2Ra, -L-NR'aS(O)2Ra, C1-6 alkyl, C1-6 haloalkyl, C2-6 alkenyl, C2-6 alkynyl, -L-C3-10 cycloalkyl, -L-3- to 10-membered heterocyclyl, -L-C6-10 aryl, and -L-5- to 10-membered heteroaryl;",
+      "译文上下文": "R'5独立地选自H、D、卤素、CN、C1-6烷基、C1-6卤代烷基、-L-C3-7环烷基以及-L-3至7元杂环基；且可选地被1、2、3或4个R'取代；",
+      "原文数值": "R5s is independently selected from H, D, halogen, CN, -L-ORa, -L-SRa, -L-NRaR'a, -L-C(O)Ra, -L-C(O)ORa, -L-C(O)NRaR'a, -L-OC(O)Ra, -L-NR'aC(O)Ra, -L-S(O)Ra, -L-S(O)2Ra, -L-S(O)ORa, -L-S(O)2ORa, -L-S(O)NRaR'a, -L-S(O)2NRaR'a, -L-OS(O)Ra, -L-NR'aS(O)Ra, -L-OS(O)2Ra, -L-NR'aS(O)2Ra, C1-6 alkyl, C1-6 haloalkyl, C2-6 alkenyl, C2-6 alkynyl, -L-C3-10 cycloalkyl, -L-3- to 10-membered heterocyclyl, -L-C6-10 aryl, and -L-5- to 10-membered heteroaryl;",
+      "译文数值": "R'5独立地选自H、D、卤素、CN、C1-6烷基、C1-6卤代烷基、-L-C3-7环烷基以及-L-3至7元杂环基；且可选地被1、2、3或4个R'取代；",
+      "替换锚点": "R'5独立地选自H、D、卤素、CN、C1-6烷基、C1-6卤代烷基、-L-C3-7环烷基以及-L-3至7元杂环基；且可选地被1、2、3或4个R'取代；",
+      "译文修改建议值": "R5s独立地选自H、D、卤素、CN、-L-ORa、-L-SRa、-L-NRaR'a、-L-C(O)Ra、-L-C(O)ORa、-L-C(O)NRaR'a、-L-OC(O)Ra、-L-NR'aC(O)Ra、-L-S(O)Ra、-L-S(O)2Ra、-L-S(O)ORa、-L-S(O)2ORa、-L-S(O)NRaR'a、-L-S(O)2NRaR'a、-L-OS(O)Ra、-L-NR'aS(O)Ra、-L-OS(O)2Ra、-L-NR'aS(O)2Ra、C1-6烷基、C1-6卤代烷基、C2-6烯基、C2-6炔基、-L-C3-10环烷基、-L-3至10元杂环基、-L-C6-10芳基以及-L-5至10元杂芳基；\nR'5独立地选自H、D、卤素、CN、C1-6烷基、C1-6卤代烷基、-L-C3-7环烷基以及-L-3至7元杂环基；且可选地被1、2、3或4个R'取代；",
+      "is_source_consistent": false,
+      "错误类型": "漏译",
+      "修改理由": "原文首段关于R5s定义的整段内容（包含R5s、-L-S(O)2Ra、C1-6、C2-6、C3-10、3- to 10-membered、C6-10、5- to 10-membered等多个编号与数值）在译文开头完全缺失。",
+      "违反的规则": "规则4：漏译检测原则",
+      "_region": "body"
+    },
+    {
+      "错误编号": "2",
+      "原文上下文": "R5s is independently selected from H, D, halogen, CN, -L-ORa, -L-SRa, -L-NRaR'a, -L-C(O)Ra, -L-C(O)ORa, -L-C(O)NRaR'a, -L-OC(O)Ra, -L-NR'aC(O)Ra, -L-S(O)Ra, -L-S(O)2Ra, -L-S(O)ORa, -L-S(O)2ORa, -L-S(O)NRaR'a, -L-S(O)2NRaR'a, -L-OS(O)Ra, -L-NR'aS(O)Ra, -L-OS(O)2Ra, -L-NR'aS(O)2Ra, C1-6 alkyl, C1-6 haloalkyl, C2-6 alkenyl, C2-6 alkynyl, -L-C3-10 cycloalkyl, -L-3- to 10-membered heterocyclyl, -L-C6-10 aryl, and -L-5- to 10-membered heteroaryl;",
+      "译文上下文": "R5和R6独立地选自H、D、卤素、CN、-L-ORa、-L-SRa、-L-NRaR'a、-L-C(O)Ra、-L-C(O)ORa、-L-C(O)NRaR'a、-L-OC(O)Ra、-L-NR'aC(O)Ra、-L-S(O)Ra、-L-S(O)2Ra、-L-S(O)ORa、-L-S(O)2ORa、-L-S(O)NRaR'a、-L-S(O)2NRaR'a、-L-OS(O)Ra、-L-NR'aS(O)Ra、-L-OS(O)2Ra、-L-NR'aS(O)2Ra、-L1-A-L2-E-L3-RA、C1-6烷基、C1-6卤代烷基、C2-6烯基、C2-6炔基、-L-C3-10环烷基、-L-3至10元杂环基、-L-C6-10芳基以及-L-5至10元杂芳基，且每一个可选地被1、2、3或4个R5s取代；",
+      "原文数值": "R5s is independently selected from H, D, halogen, CN, -L-ORa, -L-SRa, -L-NRaR'a, -L-C(O)Ra, -L-C(O)ORa, -L-C(O)NRaR'a, -L-OC(O)Ra, -L-NR'aC(O)Ra, -L-S(O)Ra, -L-S(O)2Ra, -L-S(O)ORa, -L-S(O)2ORa, -L-S(O)NRaR'a, -L-S(O)2NRaR'a, -L-OS(O)Ra, -L-NR'aS(O)Ra, -L-OS(O)2Ra, -L-NR'aS(O)2Ra, C1-6 alkyl, C1-6 haloalkyl, C2-6 alkenyl, C2-6 alkynyl, -L-C3-10 cycloalkyl, -L-3- to 10-membered heterocyclyl, -L-C6-10 aryl, and -L-5- to 10-membered heteroaryl;",
+      "译文数值": "且每一个可选地被1、2、3或4个R5s取代；",
+      "替换锚点": "且每一个可选地被1、2、3或4个R5s取代；",
+      "译文修改建议值": "且每一个可选地被1、2、3或4个R5s取代；\nR5s独立地选自H、D、卤素、CN、-L-ORa、-L-SRa、-L-NRaR'a、-L-C(O)Ra、-L-C(O)ORa、-L-C(O)NRaR'a、-L-OC(O)Ra、-L-NR'aC(O)Ra、-L-S(O)Ra、-L-S(O)2Ra、-L-S(O)ORa、-L-S(O)2ORa、-L-S(O)NRaR'a、-L-S(O)2NRaR'a、-L-OS(O)Ra、-L-NR'aS(O)Ra、-L-OS(O)2Ra、-L-NR'aS(O)2Ra、C1-6烷基、C1-6卤代烷基、C2-6烯基、C2-6炔基、-L-C3-10环烷基、-L-3至10元杂环基、-L-C6-10芳基以及-L-5至10元杂芳基；",
+      "is_source_consistent": false,
+      "错误类型": "漏译",
+      "修改理由": "原文末段关于R5s定义的整段内容（包含R5s、-L-S(O)2Ra、C1-6、C2-6、C3-10、3- to 10-membered、C6-10、5- to 10-membered等多个编号与数值）在译文末尾完全缺失。",
+      "违反的规则": "规则4：漏译检测原则",
+      "_region": "body"
+    },
+    {
+      "错误编号": "3",
+      "原文上下文": "X2 is CR2;\nX4 is S or O, alternatively S;",
+      "译文上下文": "X2为CR2；",
+      "原文数值": "X4",
+      "译文数值": "X2为CR2；",
+      "替换锚点": "X1为CR1或N；或者为N；或者为CR1；\nX2为CR2；",
+      "译文修改建议值": "X1为CR1或N；或者为N；或者为CR1；\nX2为CR2；\nX4为S或O，或者为S；",
+      "is_source_consistent": false,
+      "错误类型": "漏译",
+      "修改理由": "原文包含“X4 is S or O, alternatively S;”的定义及编号X4，译文末尾完全缺失该行内容。",
+      "违反的规则": "规则4：漏译检测原则",
+      "_region": "body"
+    },
+    {
+      "错误编号": "4",
+      "原文上下文": "The solution of compound 70-4 (75.0 mg, 0.069 mmol) in triethylamine trihydrofluoride (2 mL, 0.068 mmol) was stirred at 25 °C for 4 h. LCMS showed that the starting material was consumed completely and desired product mass was detected. The reaction mixture was quenched with water (20 mL) and extracted with DCM (3×20 mL). The combined organic layers were concentrated under reduced pressure. The crude product was purified by prep-HPLC (Instrument: GX-281 Liquid Handler without pump, 4020 Syringe pump, 333-H3 Pump, 334-H3 Pump, 1741 UV/Vis Detector, Column: Xtimate C18, 21.2 × 250 mm × 5 μm; Mobile phase A: H2O with FA (0.1 %); Mobile phase B: CH3CN; Gradient: B from 30% to 55% in 14.0 min, hold 16.0 min; Flow Rate: 25 mL/min; Rt = 14.8 min, Column Temperature:30°C; Wavelength: 214 nm, 254 nm ) to compound P70 (22.03 mg, yield: 37.66%).\n(ESI) m/z: [M+H]+ = 845.1.",
+      "译文上下文": "1H NMR (400 MHz, DMSO) δ (ppm): 11.57 (s, 1H)",
+      "原文数值": "70-4 (75.0 mg, 0.069 mmol), (2 mL, 0.068 mmol), 25 °C, 4 h, 20 mL, 3×20 mL, GX-281, 4020, 333-H3, 334-H3, 1741, C18, 21.2 × 250 mm × 5 μm, 0.1 %, 30% to 55% in 14.0 min, 16.0 min, 25 mL/min, 14.8 min, 30°C, 214 nm, 254 nm, P70 (22.03 mg, yield: 37.66%), 845.1",
+      "译文数值": "1H NMR (400 MHz, DMSO) δ (ppm): 11.57 (s, 1H)",
+      "替换锚点": "1H NMR (400 MHz, DMSO) δ (ppm): 11.57 (s, 1H)",
+      "译文修改建议值": "将化合物70-4（75.0 mg，0.069 mmol）溶于三乙胺三氢氟酸盐（2 mL，0.068 mmol）中，于25 °C下搅拌4小时。LCMS显示起始原料已完全消耗，并检测到目标产物的质荷比。反应混合物用水（20 mL）淬灭，并用DCM（3×20 mL）萃取。合并有机层并减压浓缩。粗产物经制备型高效液相色谱（仪器：GX-281液体处理系统（不带泵）、4020注射泵、333-H3泵、334-H3泵、1741紫外/可见光检测器；色谱柱：Xtimate C18，21.2×250 mm，粒径5 μm；流动相A：含0.1% FA的H2O；流动相B：CH3CN；梯度：B相在14.0 min内由30%升至55%，保持16.0 min；流速：25 mL/min；保留时间Rt = 14.8 min；柱温：30 °C；波长：214 nm、254 nm）纯化，得到化合物P70（22.03 mg，产率37.66%）。\n（ESI）m/z：[M+H]+ = 845.1。\n1H NMR (400 MHz, DMSO) δ (ppm): 11.57 (s, 1H)",
+      "is_source_consistent": false,
+      "错误类型": "漏译",
+      "修改理由": "原文首段及第二行包含大量实验数值（如70-4、75.0 mg、0.069 mmol、2 mL、0.068 mmol、25 °C、4 h、20 mL、3×20 mL、仪器与色谱参数、P70、22.03 mg、37.66%、845.1等），译文开头完全缺失该两段。",
+      "违反的规则": "规则4.漏译检测原则",
+      "_region": "body"
+    },
+    {
+      "错误编号": "5",
+      "原文上下文": "The mean PK parameters are listed in Table 2. Trabectedin, P65, P50, P6, P82, P80, P17 and P16 showed comparable clearance, whereas P65, P50, P6, P82, P80, P17 and P16 exhibited significantly lower volume of distribution at steady state (Vss) and shorter half-lives, suggesting more limited tissue distribution and a shorter terminal elimination phase than trabectedin. P87 and P88 also exhibited lower Vss values and shorter half-lives than trabectedin at the doses tested. At 1 mg/kg, all animals administered P87 or P88 were found dead at 24 hours post-dose. The PK parameters for these groups were therefore based on the available sampling data.",
+      "译文上下文": "本研究未设溶媒对照组。",
+      "原文数值": "Table 2, P65, P50, P6, P82, P80, P17, P16, P87, P88, 1 mg/kg, 24 hours",
+      "译文数值": "本研究未设溶媒对照组。",
+      "替换锚点": "本研究未设溶媒对照组。",
+      "译文修改建议值": "本研究未设溶媒对照组。\n平均PK参数列于表2。曲贝替定、P65、P50、P6、P82、P80、P17和P16表现出相当的清除率，而P65、P50、P6、P82、P80、P17和P16的稳态表观分布容积（Vss）显著更低、半衰期更短，提示其组织分布比曲贝替定更局限，末端消除相更短。在测试剂量下，P87和P88的Vss值也低于曲贝替定，半衰期更短。在1 mg/kg剂量下，所有给予P87或P88的动物在给药后24小时均被发现死亡。因此，这些组的PK参数基于可获得的采样数据计算。",
+      "is_source_consistent": false,
+      "错误类型": "漏译",
+      "修改理由": "原文末段包含表编号、化合物编号、剂量与时间等数值信息（Table 2, P65, P50, P6, P82, P80, P17, P16, P87, P88, 1 mg/kg, 24 hours），译文末尾完全缺失整段。",
+      "违反的规则": "规则4.漏译检测原则",
+      "_region": "body"
+    },
+    {
+      "错误编号": "6",
+      "原文上下文": "1H NMR (400 MHz, DMSO) δ 8.61 (s, 1H), 6.43 (s, 1H), 6.32 (s, 1H), 6.22 (s, 1H), 6.06 (s, 1H), 5.05 – 4.93 (m, 2H), 4.81 (d, J = 10.8 Hz, 1H), 4.66 (s, 1H), 4.33 (dd, J = 10.8, 3.6 Hz, 2H), 4.28 – 4.24 (m, 1H), 4.08 (d, J = 4.8 Hz, 1H), 3.92 (d, J = 10.0 Hz, 1H), 3.82 – 3.71 (m, 1H), 3.63 (s, 3H), 3.52 – 3.45 (m, 1H), 3.41 (d, J = 4.4 Hz, 1H), 3.22 – 2.99 (m, 5H), 2.73 – 2.69 (m, 2H), 2.34 – 2.26 (m, 5H), 2.25 – 2.18 (m, 4H), 2.16 – 2.11 (m, 1H), 2.05 (s, 3H), 1.96 (s, 3H), 1.87 – 1.75 (m, 1H).\nBiological Examples \nBiological Example 1: Potency of compounds on colorectal and lung carcinoma cell lines\nHere, the cytotoxic potency on three human colorectal adenocarcinoma cell lines and two human small cell lung adenocarcinoma cell lines was studied in vitro for the compounds of the present disclosure.",
+      "译文上下文": "试验使用下列肿瘤细胞系：HCT-15（ATCC，目录号CCL-225，人结直肠腺癌）、LS1034（ATCC，目录号CRL-2158，人结直肠腺癌）、SHP-77（ATCC，目录号CRL-2195，小细胞肺癌）、LS513（ATCC，目录号CRL-2134，结直肠癌）和NCI-H446（ATCC，目录号HTB-171，小细胞肺癌）。",
+      "原文数值": "1H NMR (400 MHz, DMSO) δ 8.61 (s, 1H), 6.43 (s, 1H), 6.32 (s, 1H), 6.22 (s, 1H), 6.06 (s, 1H), 5.05 – 4.93 (m, 2H), 4.81 (d, J = 10.8 Hz, 1H), 4.66 (s, 1H), 4.33 (dd, J = 10.8, 3.6 Hz, 2H), 4.28 – 4.24 (m, 1H), 4.08 (d, J = 4.8 Hz, 1H), 3.92 (d, J = 10.0 Hz, 1H), 3.82 – 3.71 (m, 1H), 3.63 (s, 3H), 3.52 – 3.45 (m, 1H), 3.41 (d, J = 4.4 Hz, 1H), 3.22 – 2.99 (m, 5H), 2.73 – 2.69 (m, 2H), 2.34 – 2.26 (m, 5H), 2.25 – 2.18 (m, 4H), 2.16 – 2.11 (m, 1H), 2.05 (s, 3H), 1.96 (s, 3H), 1.87 – 1.75 (m, 1H).\nBiological Examples \nBiological Example 1: Potency of compounds on colorectal and lung carcinoma cell lines\nHere, the cytotoxic potency on three human colorectal adenocarcinoma cell lines and two human small cell lung adenocarcinoma cell lines was studied in vitro for the compounds of the present disclosure.",
+      "译文数值": "试验使用下列肿瘤细胞系：HCT-15（ATCC，目录号CCL-225，人结直肠腺癌）",
+      "替换锚点": "试验使用下列肿瘤细胞系：HCT-15（ATCC，目录号CCL-225，人结直肠腺癌）",
+      "译文修改建议值": "1H NMR (400 MHz, DMSO) δ 8.61 (s, 1H), 6.43 (s, 1H), 6.32 (s, 1H), 6.22 (s, 1H), 6.06 (s, 1H), 5.05 – 4.93 (m, 2H), 4.81 (d, J = 10.8 Hz, 1H), 4.66 (s, 1H), 4.33 (dd, J = 10.8, 3.6 Hz, 2H), 4.28 – 4.24 (m, 1H), 4.08 (d, J = 4.8 Hz, 1H), 3.92 (d, J = 10.0 Hz, 1H), 3.82 – 3.71 (m, 1H), 3.63 (s, 3H), 3.52 – 3.45 (m, 1H), 3.41 (d, J = 4.4 Hz, 1H), 3.22 – 2.99 (m, 5H), 2.73 – 2.69 (m, 2H), 2.34 – 2.26 (m, 5H), 2.25 – 2.18 (m, 4H), 2.16 – 2.11 (m, 1H), 2.05 (s, 3H), 1.96 (s, 3H), 1.87 – 1.75 (m, 1H).\n生物学实施例\n生物学实施例1：化合物对结直肠癌和肺癌细胞系的效价\n本文在体外研究了本公开的化合物对3种人结直肠腺癌细胞系和2种人小细胞肺腺癌细胞系的细胞毒效价。\n试验使用下列肿瘤细胞系：HCT-15（ATCC，目录号CCL-225，人结直肠腺癌）",
+      "is_source_consistent": false,
+      "错误类型": "漏译",
+      "修改理由": "原文开头的4个段落完全漏译，导致译文缺失1H NMR谱图的全部数值与单位（400 MHz及δ 8.61至1.87 – 1.75各峰化学位移、耦合常数J与氢原子数）、标题编号“Biological Example 1”（致使译文缺失“生物学实施例1”而直接出现“生物学实施例2”）以及细胞系数量“three”（3种）和“two”（2种）。",
+      "违反的规则": "审查规则4（漏译检测原则）、审查规则5（检查编号连续性）",
+      "_region": "body"
+    }
+  ],
+  "header": [],
+  "footer": [
+    {
+      "错误编号": "1",
+      "原文上下文": "50",
+      "译文上下文": "14",
+      "原文数值": "50",
+      "译文数值": "14",
+      "替换锚点": "14",
+      "译文修改建议值": "50",
+      "is_source_consistent": false,
+      "错误类型": "数值错误",
+      "修改理由": "原文数值为50，译文错译为14，数值不一致。",
+      "违反的规则": "3. 检查数值一致性",
+      "_region": "footer"
+    },
+    {
+      "错误编号": "2",
+      "原文上下文": "77",
+      "译文上下文": "171",
+      "原文数值": "77",
+      "译文数值": "171",
+      "替换锚点": "171",
+      "译文修改建议值": "77",
+      "is_source_consistent": false,
+      "错误类型": "数值错误",
+      "修改理由": "原文数值为77，译文错译为171，数值不一致。",
+      "违反的规则": "3. 检查数值一致性",
+      "_region": "footer"
+    }
+  ]
+}

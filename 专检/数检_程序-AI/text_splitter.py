@@ -214,45 +214,64 @@ def split_text(text: str, num_parts: int,
     return chunks, index_ranges
 
 
-def split_text_pair(orig_text: str, trans_text: str,
-                    chunk_size: int = DEFAULT_CHUNK_SIZE,
-                    buffer_chars: int = BUFFER_CHARS) -> List[Tuple[str, str, Tuple[int, int], Tuple[int, int]]]:
-    """第4步：将原文和译文按段落索引比例对齐切块，zip 配对。
+# ========================= 原文/译文对齐检测 =========================
+# 原文与译文段落数相同时，两边共用同一套段落起止范围（含缓冲区）切块。
+# 缓冲区若各按各自语言的字数算，中英文每行字数不同，块首块尾会差出几行，
+# 模型会把"原文多出的几行"当成漏译。
+ALIGN_WINDOW_LINES = 8        # 块首、块尾各取多少行做对齐验证
+ALIGN_MAX_SHIFT = 8           # 验证时最多向前后试多少行的错位
+ALIGN_MIN_SAMPLES = 3         # 窗口内有效比对行数不足则无法反证，按对齐处理
+ALIGN_MIN_SIMILARITY = 0.3    # 错位位置的相似度至少达到该值才认为"错位更合理"
+ALIGN_SHIFT_MARGIN = 0.15     # 且比不错位时高出该幅度
+_ALIGN_TOKEN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9\-\.']*")
 
-    流程：
-    1. 按原文字数算分块数
-    2. 按原文段落累计字数算分割比例
-    3. 原文按自身字数均分切；译文按原文比例映射切
-    4. zip 配对
 
-    Returns:
-        [(orig_chunk, trans_chunk, orig_range, trans_range), ...]
-        orig_range/trans_range: (buf_start, buf_end) 段落索引，左闭右开
+def _line_tokens(line: str) -> set:
+    return set(_ALIGN_TOKEN_RE.findall(line))
+
+
+def _window_score(orig_paras: List[str], trans_paras: List[str],
+                  start: int, length: int, shift: int) -> Tuple[float, int]:
+    """原文 [start, start+length) 与译文错开 shift 行后，逐行 token 包含度的均值及有效行数。"""
+    scores = []
+    for i in range(start, start + length):
+        j = i + shift
+        if not (0 <= i < len(orig_paras) and 0 <= j < len(trans_paras)):
+            continue
+        a, b = _line_tokens(orig_paras[i]), _line_tokens(trans_paras[j])
+        if len(a) >= 2 and len(b) >= 2:
+            scores.append(len(a & b) / min(len(a), len(b)))
+    return (sum(scores) / len(scores), len(scores)) if scores else (0.0, 0)
+
+
+def _window_aligned(orig_paras: List[str], trans_paras: List[str], start: int, length: int) -> bool:
+    """窗口内按同一下标对应是否合理。
+
+    同位相似度不低于任何错位位置、或错位位置并没有明显更好，就视为对齐；
+    样本不足时无法反证，按对齐处理。
     """
-    if not orig_text or not trans_text:
-        orig_paras = len(orig_text.split('\n')) if orig_text else 0
-        trans_paras = len(trans_text.split('\n')) if trans_text else 0
-        return [(orig_text or "", trans_text or "", (0, orig_paras), (0, trans_paras))]
+    base, samples = _window_score(orig_paras, trans_paras, start, length, 0)
+    if samples < ALIGN_MIN_SAMPLES:
+        return True
+    best = max(_window_score(orig_paras, trans_paras, start, length, d)[0]
+               for d in range(-ALIGN_MAX_SHIFT, ALIGN_MAX_SHIFT + 1) if d != 0)
+    return not (best >= ALIGN_MIN_SIMILARITY and best - base >= ALIGN_SHIFT_MARGIN)
 
-    # 算分块数
-    num_parts = auto_num_parts(orig_text, chunk_size)
 
-    orig_paras_total = len(orig_text.split('\n'))
-    trans_paras_total = len(trans_text.split('\n'))
+def _block_aligned(orig_paras: List[str], trans_paras: List[str], start: int, end: int) -> bool:
+    """一个块的块首和块尾两端都对齐才算对齐。"""
+    length = min(ALIGN_WINDOW_LINES, end - start)
+    if length <= 0:
+        return True
+    return (_window_aligned(orig_paras, trans_paras, start, length)
+            and _window_aligned(orig_paras, trans_paras, end - length, length))
 
-    if num_parts <= 1:
-        return [(orig_text, trans_text, (0, orig_paras_total), (0, trans_paras_total))]
 
-    # 算原文的分割比例
+def _split_pair_by_ratio(orig_text: str, trans_text: str, num_parts: int,
+                         buffer_chars: int) -> List[Tuple[str, str, Tuple[int, int], Tuple[int, int]]]:
+    """原文与译文各自切块：原文按字数均分，译文按原文的段落比例映射。段落数不同时使用。"""
     ratios = compute_split_ratios(orig_text, num_parts)
-
-    if not ratios:
-        return [(orig_text, trans_text, (0, orig_paras_total), (0, trans_paras_total))]
-
-    # 原文：按自身字数均分切（split_ratios=None → 内部自己算）
     orig_chunks, orig_ranges = split_text(orig_text, num_parts, split_ratios=None, buffer_chars=buffer_chars)
-
-    # 译文：按原文的比例映射切
     trans_chunks, trans_ranges = split_text(trans_text, num_parts, split_ratios=ratios, buffer_chars=buffer_chars)
 
     # 对齐块数（理论上应该相等，防御性处理）
@@ -269,8 +288,71 @@ def split_text_pair(orig_text: str, trans_text: str,
         extra_trans = '\n'.join(trans_chunks[min_len:])
         last_o, last_t, last_or, last_tr = pairs[-1]
         pairs[-1] = (last_o, last_t + '\n' + extra_trans, last_or, last_tr)
-
     return pairs
+
+
+def split_text_pair(orig_text: str, trans_text: str,
+                    chunk_size: int = DEFAULT_CHUNK_SIZE,
+                    buffer_chars: int = BUFFER_CHARS,
+                    with_flags: bool = False):
+    """第4步：将原文和译文按段落索引对齐切块，zip 配对。
+
+    流程：
+    1. 按原文字数算分块数
+    2. 按原文段落累计字数算分割点和缓冲区
+    3. 原文、译文段落数相同：译文直接沿用原文的段落范围（两边起止行完全一致）；
+       段落数不同（真实的合并 / 拆分）：回退为各自按字数设缓冲区，译文按原文比例映射
+    4. zip 配对
+
+    Args:
+        with_flags: True 时每项多返回一个布尔值 boundary_safe：
+            True  = 该块两边的起止范围一致，块首块尾没有因切块造成的错位；
+            False = 两边范围各自计算（段落数不同或块边缘验证发现错位），块首块尾可能多出几行，
+                    "漏译 / 多译"类结论在该块不可信。
+
+    Returns:
+        [(orig_chunk, trans_chunk, orig_range, trans_range), ...]；with_flags=True 时每项末尾追加 boundary_safe
+        orig_range/trans_range: (buf_start, buf_end) 段落索引，左闭右开
+    """
+    def _out(pairs, flags):
+        if not with_flags:
+            return pairs
+        return [tuple(p) + (f,) for p, f in zip(pairs, flags)]
+
+    if not orig_text or not trans_text:
+        orig_paras = len(orig_text.split('\n')) if orig_text else 0
+        trans_paras = len(trans_text.split('\n')) if trans_text else 0
+        return _out([(orig_text or "", trans_text or "", (0, orig_paras), (0, trans_paras))], [True])
+
+    # 算分块数
+    num_parts = auto_num_parts(orig_text, chunk_size)
+
+    orig_paras = orig_text.split('\n')
+    trans_paras = trans_text.split('\n')
+
+    # 只有一块：没有切块边界，不存在边界错位
+    if num_parts <= 1 or not compute_split_ratios(orig_text, num_parts):
+        return _out([(orig_text, trans_text, (0, len(orig_paras)), (0, len(trans_paras)))], [True])
+
+    if len(orig_paras) != len(trans_paras):
+        pairs = _split_pair_by_ratio(orig_text, trans_text, num_parts, buffer_chars)
+        return _out(pairs, [False] * len(pairs))
+
+    # 段落数相同：以原文的范围为准，译文直接沿用
+    orig_chunks, orig_ranges = split_text(orig_text, num_parts, split_ratios=None, buffer_chars=buffer_chars)
+    fallback = None   # 个别块验证出错位时，才计算按比例的切法
+    pairs, flags = [], []
+    for k, (orig_chunk, (start, end)) in enumerate(zip(orig_chunks, orig_ranges)):
+        trans_chunk, trans_range, safe = '\n'.join(trans_paras[start:end]), (start, end), True
+        if not _block_aligned(orig_paras, trans_paras, start, end):
+            if fallback is None:
+                fallback = _split_pair_by_ratio(orig_text, trans_text, num_parts, buffer_chars)
+            if k < len(fallback):
+                trans_chunk, trans_range = fallback[k][1], fallback[k][3]
+            safe = False
+        pairs.append((orig_chunk, trans_chunk, (start, end), trans_range))
+        flags.append(safe)
+    return _out(pairs, flags)
 
 
 # =========================================================
